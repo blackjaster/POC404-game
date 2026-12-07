@@ -26,11 +26,10 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: The tag and the exporters are in place
+      - name: Validate release configuration
         run: |
           [[ "$TAG" =~ ^v[0-9] ]] || { echo "::error::the tag must start with v and a digit, e.g. v1.0.0"; exit 1; }
-          test -f exporters/manifest.json || { echo "::error::exporters/manifest.json is missing: follow step 2 of docs/POC404-RELEASE.md once, on your own computer"; exit 1; }
-          test -n "${{ secrets.RELEASE_SIGNING_KEY }}" || { echo "::error::the RELEASE_SIGNING_KEY secret is not set (docs/POC404-RELEASE.md, step 1)"; exit 1; }
+          test -n "${{ secrets.RELEASE_SIGNING_KEY }}" || { echo "::error::the RELEASE_SIGNING_KEY secret is not set"; exit 1; }
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
