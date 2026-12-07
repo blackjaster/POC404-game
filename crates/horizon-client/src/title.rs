@@ -95,20 +95,8 @@ fn recover_issues(dir: &Path) -> [Option<crate::save::DatIssue>; 2] {
 /// every few seconds. Drawn first, so the logo and buttons sit over it.
 const SNAKE_FPS: f32 = 10.0;
 
-fn draw_snake_background(atlas: &HudAtlas, batch: &mut HudBatch, w: f32, h: f32, elapsed: std::time::Duration) {
-    let frames = crate::snake_bg::FRAMES.len();
-    if frames == 0 {
-        return;
-    }
-    let i = (elapsed.as_secs_f32() * SNAKE_FPS) as usize % frames;
-    let side = w.min(h);
-    batch.sprite_region(
-        atlas,
-        &crate::snake_bg::sprite_name(i),
-        [(w - side) / 2.0, (h - side) / 2.0, side, side],
-        side,
-        side,
-    );
+fn draw_snake_background(_atlas: &HudAtlas, _batch: &mut HudBatch, _w: f32, _h: f32, _elapsed: std::time::Duration) {
+    // No bundled snake_bg frames in standalone builds.
 }
 
 fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
