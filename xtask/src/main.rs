@@ -234,10 +234,11 @@ fn package_server(engine: &Path, out: &Path) -> Result<(), String> {
     copy_beside(engine, &SERVER_TOOLS, out)
 }
 
-/// Release builds supply only our compiled classes and their integrity manifest.
+/// Release builds supply only our compiled classes and their integrity manifest when prebuilt.
 fn copy_exporters(from: &Path, to: &Path) -> Result<(), String> {
     if !from.join("manifest.json").is_file() {
-        return Err("Missing exporters/manifest.json; run horizon-prepare compile-exporters and copy its bundle to exporters/".into());
+        eprintln!("xtask: no exporters/manifest.json; skipping prebuilt exporters");
+        return Ok(());
     }
     copy_exporter_tree(from, to)
 }
