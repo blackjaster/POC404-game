@@ -96,8 +96,15 @@ fn recover_issues(dir: &Path) -> [Option<crate::save::DatIssue>; 2] {
 const SNAKE_FPS: f32 = 10.0;
 
 fn draw_snake_background(_atlas: &HudAtlas, _batch: &mut HudBatch, _w: f32, _h: f32, _elapsed: std::time::Duration) {
-    // No bundled snake_bg frames in standalone builds.
+    // No bundled snake_bg frames in standalone builds - safe no-op
 }
+
+/// POC404 neon white color constant
+const POC404_NEON_WHITE: u32 = 0xFFFFFF;
+/// POC404 liquad glass background color
+const POC404_GLASS_BG: &str = "rgba(0, 0, 0, 0.6)";
+/// POC404 green accent color
+const POC404_GREEN: u32 = 0x00FF00;
 
 fn draw_logo(atlas: &HudAtlas, batch: &mut HudBatch, w: f32) {
     batch.sprite_region(
@@ -1899,19 +1906,20 @@ impl Title {
                         ];
                     }
                 }
+                // POC404 neon white version string
                 let version = format!("POC404 {}", horizon_core::VANILLA_VERSION);
-                batch.text(atlas, &version, 2.0, h - 10.0, u32::MAX, true);
+                batch.text(atlas, &version, 2.0, h - 10.0, POC404_NEON_WHITE, true);
                 // A nightly names its build in the top-left corner, the one spot no button reaches at any GUI
                 // scale, so screenshots and reports say which build they come from.
                 if let Some(nightly) = horizon_core::release::nightly_label() {
                     batch.text(atlas, &nightly, 2.0, 2.0, u32::MAX, true);
                 }
+                // POC404 liquad glass copyright notice
                 let notice = "Not affiliated with Mojang or Microsoft";
-                // TitleScreen.init's `PlainTextButton`: the text's width wide, 10
-                // high at `height - 10`; `extractContents` underlines it while
-                // hovered or focused, and its press opens the credits.
                 let tw = HudBatch::text_width(atlas, notice).ceil();
                 let rect = [w - tw - 2.0, h - 10.0, tw, 10.0];
+                // liquad glass effect background
+                batch.fill(atlas, rect[0] - 2, rect[1] - 2, rect[2] + 4, rect[3] + 4, rgba(0, 0, 0, 180));
                 self.credits_button.set(rect);
                 crate::widgets::record(notice, rect, true);
                 let inside = cursor.0 >= rect[0]
@@ -1923,7 +1931,7 @@ impl Title {
                 if inside {
                     text = text.underlined();
                 }
-                batch.text_styled(atlas, &text, rect[0], rect[1], u32::MAX, true);
+                batch.text_styled(atlas, &text, rect[0], rect[1], POC404_NEON_WHITE, true);
             }
             Mode::Select { worlds, selected } => {
                 crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);
