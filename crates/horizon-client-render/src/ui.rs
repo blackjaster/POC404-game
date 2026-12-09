@@ -5,7 +5,75 @@ use crate::{
     hud::{HudAtlas, HudBatch, Rect, rgba},
     text::Text,
 };
-use std::{collections::HashMap, path::Path, sync::RwLock, time::Instant};
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        RwLock,
+    },
+    time::Instant,
+};
+
+static POC404_THEME: AtomicBool = AtomicBool::new(false);
+
+pub fn poc404_theme() -> bool {
+    POC404_THEME.load(Ordering::Relaxed)
+}
+
+pub fn set_poc404_theme(on: bool) {
+    POC404_THEME.store(on, Ordering::Relaxed);
+}
+
+fn draw_liquid_glass_box(
+    batch: &mut HudBatch,
+    atlas: &HudAtlas,
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    active: bool,
+    hover: bool,
+) {
+    // Pure black (#000) translucent glass body + white neon rim + specular top highlight.
+    let fill = if !active {
+        rgba(0, 0, 0, 120)
+    } else if hover {
+        rgba(18, 18, 22, 195)
+    } else {
+        rgba(0, 0, 0, 155)
+    };
+    batch.fill(atlas, x, y, w, h, fill);
+    // Liquid glass top specular sheen
+    let sheen = if hover && active {
+        rgba(255, 255, 255, 75)
+    } else if active {
+        rgba(255, 255, 255, 42)
+    } else {
+        rgba(255, 255, 255, 18)
+    };
+    batch.fill(atlas, x + 1.0, y + 1.0, (w - 2.0).max(0.0), 1.0, sheen);
+    batch.fill(
+        atlas,
+        x + 2.0,
+        y + 2.0,
+        (w - 4.0).max(0.0),
+        1.0,
+        rgba(255, 255, 255, if hover && active { 24 } else { 12 }),
+    );
+    // White neon border
+    let border = if !active {
+        rgba(140, 140, 140, 80)
+    } else if hover {
+        rgba(255, 255, 255, 245)
+    } else {
+        rgba(255, 255, 255, 135)
+    };
+    batch.fill(atlas, x, y, w, 1.0, border);
+    batch.fill(atlas, x, y + h - 1.0, w, 1.0, border);
+    batch.fill(atlas, x, y + 1.0, 1.0, (h - 2.0).max(0.0), border);
+    batch.fill(atlas, x + w - 1.0, y + 1.0, 1.0, (h - 2.0).max(0.0), border);
+}
 
 /// `GuiSpriteScaling.NineSlice`: the sprite's size in GUI pixels, whatever
 /// its texture's resolution, its borders (left, top, right, bottom) in the
@@ -356,6 +424,36 @@ pub fn button(
 ) {
     crate::widgets::record(&label.plain(), [x, y, w, h], active);
     crate::widgets::widget_cursor(hover, active);
+    if poc404_theme() {
+        draw_liquid_glass_box(batch, atlas, x, y, w, h, active, hover);
+        let color = if active {
+            rgba(255, 255, 255, 255)
+        } else {
+            rgba(160, 160, 160, 255)
+        };
+        if active {
+            // Soft white neon glow behind label
+            centered_text(
+                batch,
+                atlas,
+                label,
+                x + 2.5,
+                y + ((h - 8.0) / 2.0).floor() + 0.5,
+                w - 4.0,
+                rgba(255, 255, 255, 70),
+            );
+        }
+        centered_text(
+            batch,
+            atlas,
+            label,
+            x + 2.0,
+            y + ((h - 8.0) / 2.0).floor(),
+            w - 4.0,
+            color,
+        );
+        return;
+    }
     let sprite = if !active {
         "gui/sprites/widget/button_disabled"
     } else if hover {
@@ -401,6 +499,18 @@ pub fn slider(
     if active {
         // A controller's D-pad can focus it (Horizon's controller support).
         crate::widgets::target_as([x, y, w, 20.0], kind);
+    }
+    if poc404_theme() {
+        draw_liquid_glass_box(batch, atlas, x, y, w, 20.0, active, dragging);
+        let hx = x + (value.clamp(0.0, 1.0) * (w - 8.0)).floor();
+        draw_liquid_glass_box(batch, atlas, hx, y, 8.0, 20.0, active, hover);
+        let color = if active {
+            rgba(255, 255, 255, 255)
+        } else {
+            rgba(160, 160, 160, 255)
+        };
+        centered_text(batch, atlas, label, x + 2.0, y + 6.0, w - 4.0, color);
+        return;
     }
     let (track, handle) = slider_sprites(hover, active, dragging);
     nine_slice(batch, atlas, track, x, y, w, 20.0, u32::MAX);
@@ -451,6 +561,10 @@ pub fn menu_background(
     h: f32,
     in_world: bool,
 ) {
+    if poc404_theme() {
+        batch.fill(atlas, x, y, w, h, rgba(0, 0, 0, if in_world { 195 } else { 255 }));
+        return;
+    }
     let sprite = if in_world {
         "gui/inworld_menu_background"
     } else {

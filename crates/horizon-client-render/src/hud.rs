@@ -107,6 +107,9 @@ pub const PACK_ICON_SIZE: u32 = 128;
 /// Atlas slots for armour trim textures made at run time (`trims`), each the
 /// size of the largest trim texture.
 pub const TRIM_SLOTS: usize = 32;
+/// Looping MP4 background frame slot for the POC404 Liquid Glass UI theme.
+pub const POC404_BG_SPRITE: &str = "poc404/bg";
+pub const POC404_BG_SIZE: u32 = 200;
 pub fn decode(path: &Path) -> Result<(u32, u32, Vec<u8>)> {
     decode_bytes(&fs::read(path)?)
 }
@@ -391,6 +394,12 @@ impl HudAtlas {
                 vec![0; side * side * 4],
             ));
         }
+        images.push((
+            POC404_BG_SPRITE.into(),
+            POC404_BG_SIZE,
+            POC404_BG_SIZE,
+            vec![0; (POC404_BG_SIZE * POC404_BG_SIZE * 4) as usize],
+        ));
         // The on-screen keyboard's text and corner masks (ui_theme), rasterized at run time.
         images.push((
             "horizon/ui-text".into(),

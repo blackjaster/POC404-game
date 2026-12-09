@@ -18,6 +18,7 @@ use std::{
 mod create_world;
 mod flat;
 mod onboarding;
+mod poc404_bg;
 #[cfg(test)]
 mod tests;
 pub mod world_management;
@@ -95,8 +96,26 @@ fn recover_issues(dir: &Path) -> [Option<crate::save::DatIssue>; 2] {
 /// every few seconds. Drawn first, so the logo and buttons sit over it.
 const SNAKE_FPS: f32 = 10.0;
 
-fn draw_snake_background(_atlas: &HudAtlas, _batch: &mut HudBatch, _w: f32, _h: f32, _elapsed: std::time::Duration) {
-    // No bundled snake_bg frames in standalone builds - safe no-op
+fn draw_snake_background(atlas: &HudAtlas, batch: &mut HudBatch, w: f32, h: f32, elapsed: std::time::Duration) {
+    if crate::ui::poc404_theme() {
+        poc404_bg::draw(atlas, batch, w, h, elapsed);
+    }
+}
+
+pub fn load_saved_ui_theme() {
+    if let Ok(text) = std::fs::read_to_string("poc404_ui_theme.txt") {
+        let on = text.trim().eq_ignore_ascii_case("poc404");
+        crate::ui::set_poc404_theme(on);
+    }
+}
+
+fn toggle_ui_theme() {
+    let next = !crate::ui::poc404_theme();
+    crate::ui::set_poc404_theme(next);
+    if next {
+        poc404_bg::reset_upload();
+    }
+    let _ = std::fs::write("poc404_ui_theme.txt", if next { "poc404\n" } else { "vanilla\n" });
 }
 
 /// POC404 neon white color constant
@@ -633,6 +652,7 @@ impl Title {
         self
     }
     pub fn new(saves: PathBuf, resources: &Path) -> Self {
+        load_saved_ui_theme();
         use chrono::Datelike;
         let today = chrono::Local::now();
         let splashes =
@@ -1452,6 +1472,18 @@ impl Title {
                         true,
                         2,
                     ),
+                    b(
+                        cx + 104.0,
+                        y + 96.0,
+                        82.0,
+                        if crate::ui::poc404_theme() {
+                            "UI: POC404"
+                        } else {
+                            "UI: Vanilla"
+                        },
+                        true,
+                        8,
+                    ),
                 ];
                 // CommonButtons' icon buttons; Horizon's Join a Friend (an
                 // invite code) sits behind vanilla's Friends button.
@@ -1919,7 +1951,7 @@ impl Title {
                 let tw = HudBatch::text_width(atlas, notice).ceil();
                 let rect = [w - tw - 2.0, h - 10.0, tw, 10.0];
                 // liquad glass effect background
-                batch.fill(atlas, rect[0] - 2, rect[1] - 2, rect[2] + 4, rect[3] + 4, rgba(0, 0, 0, 180));
+                batch.fill(atlas, rect[0] - 2.0, rect[1] - 2.0, rect[2] + 4.0, rect[3] + 4.0, rgba(0, 0, 0, 180));
                 self.credits_button.set(rect);
                 crate::widgets::record(notice, rect, true);
                 let inside = cursor.0 >= rect[0]
@@ -2765,6 +2797,10 @@ impl Title {
                 Action::None
             }
             (Mode::Main, Some(3)) => Action::Options,
+            (Mode::Main, Some(8)) => {
+                toggle_ui_theme();
+                Action::None
+            }
             (Mode::Main, Some(7)) => Action::Accessibility,
             (Mode::Main, Some(6)) => Action::Language,
             (Mode::Select { worlds, selected }, Some(10)) => {

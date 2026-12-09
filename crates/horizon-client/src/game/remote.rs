@@ -4187,7 +4187,13 @@ impl Game<'_> {
         use horizon_client::skins::{self, NameOrId, Resolve};
         let key = match horizon_client::auth::current() {
             Some(auth) => NameOrId::Id(auth.uuid),
-            None => NameOrId::Name(self.options.player_name().to_string()),
+            None => match std::env::var("HORIZON_PLAYER_UUID")
+                .ok()
+                .and_then(|s| horizon_client::auth::parse_uuid(&s))
+            {
+                Some(uuid) => NameOrId::Id(uuid),
+                None => NameOrId::Name(self.options.player_name().to_string()),
+            },
         };
         let state = self.skin_profiles.borrow_mut().state(&key);
         let Resolve::Done(Some(profile)) = state else {
