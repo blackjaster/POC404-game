@@ -41,6 +41,8 @@ jobs:
       - name: Package
         run: |
           cargo run --locked -p xtask -- package target/release/horizon-client.exe "dist/$ASSET"
+          # Keep crate identities stable while exposing the player-facing POC404 name.
+          mv "dist/$ASSET/horizon-client.exe" "dist/$ASSET/POC404-client.exe"
           cd dist && 7z a -tzip "$ASSET.zip" "$ASSET" > /dev/null && ls -l "$ASSET.zip"
       - name: Sign
         env:
