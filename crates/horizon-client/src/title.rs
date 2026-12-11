@@ -109,14 +109,7 @@ pub fn load_saved_ui_theme() {
     }
 }
 
-fn toggle_ui_theme() {
-    let next = !crate::ui::poc404_theme();
-    crate::ui::set_poc404_theme(next);
-    if next {
-        poc404_bg::reset_upload();
-    }
-    let _ = std::fs::write("poc404_ui_theme.txt", if next { "poc404\n" } else { "vanilla\n" });
-}
+
 
 /// POC404 neon white color constant
 const POC404_NEON_WHITE: u32 = 0xFFFFFF;
@@ -434,7 +427,6 @@ pub struct Title {
     /// The SafetyScreen's checkbox as last drawn: x, y, width, height.
     warning_check: Cell<[f32; 4]>,
     /// The bottom notice's `PlainTextButton` as last drawn: x, y, width, height.
-    credits_button: Cell<[f32; 4]>,
     /// `Minecraft.allowsMultiplayer()` once the account's attributes are known.
     pub allows_multiplayer: bool,
     /// The ban screens `Gui.addInitialScreens` queued, shown once the title is up.
@@ -683,7 +675,6 @@ impl Title {
             create_return_to_main: false,
             message_lines: Cell::new(1),
             warning_check: Cell::new([0.0; 4]),
-            credits_button: Cell::new([0.0; 4]),
             allows_multiplayer: true,
             ban_queue: Default::default(),
             ban_buttons: Cell::new([(0.0, 0.0); 3]),
@@ -1457,36 +1448,39 @@ impl Title {
                         0,
                     ),
                     b(
-                        cx - 100.0,
+                        cx - 155.0,
                         y + 96.0,
-                        98.0,
+                        150.0,
                         &lang::get_or("menu.options", "Options..."),
                         true,
                         3,
                     ),
                     b(
-                        cx + 2.0,
+                        cx + 5.0,
                         y + 96.0,
-                        98.0,
+                        150.0,
                         &lang::get_or("menu.quit", "Quit Game"),
                         true,
                         2,
                     ),
                     b(
-                        cx + 104.0,
-                        y + 96.0,
-                        82.0,
-                        if crate::ui::poc404_theme() {
-                            "UI: POC404"
-                        } else {
-                            "UI: Vanilla"
-                        },
+                        cx - 155.0,
+                        y + 120.0,
+                        150.0,
+                        "UI: Vanilla",
                         true,
                         8,
                     ),
+                    b(
+                        cx + 5.0,
+                        y + 120.0,
+                        150.0,
+                        "UI: POC404",
+                        true,
+                        9,
+                    ),
                 ];
-                // CommonButtons' icon buttons; Horizon's Join a Friend (an
-                // invite code) sits behind vanilla's Friends button.
+                // The UI theme selector is the button below Options and Quit.
                 for (i, (key, plain, id, icon)) in [
                     ("gui.friends.open", "Friends", 5, "friends/friends"),
                     ("options.language", "Language...", 6, "icon/language"),
@@ -1938,32 +1932,9 @@ impl Title {
                         ];
                     }
                 }
-                // POC404 neon white version string
+                // The bottom-left label identifies the POC404 build and version.
                 let version = format!("POC404 {}", horizon_core::VANILLA_VERSION);
                 batch.text(atlas, &version, 2.0, h - 10.0, POC404_NEON_WHITE, true);
-                // A nightly names its build in the top-left corner, the one spot no button reaches at any GUI
-                // scale, so screenshots and reports say which build they come from.
-                if let Some(nightly) = horizon_core::release::nightly_label() {
-                    batch.text(atlas, &nightly, 2.0, 2.0, u32::MAX, true);
-                }
-                // POC404 liquad glass copyright notice
-                let notice = "Not affiliated with Mojang or Microsoft";
-                let tw = HudBatch::text_width(atlas, notice).ceil();
-                let rect = [w - tw - 2.0, h - 10.0, tw, 10.0];
-                // liquad glass effect background
-                batch.fill(atlas, rect[0] - 2.0, rect[1] - 2.0, rect[2] + 4.0, rect[3] + 4.0, rgba(0, 0, 0, 180));
-                self.credits_button.set(rect);
-                crate::widgets::record(notice, rect, true);
-                let inside = cursor.0 >= rect[0]
-                    && cursor.0 < rect[0] + rect[2]
-                    && cursor.1 >= rect[1]
-                    && cursor.1 < rect[1] + rect[3];
-                crate::widgets::widget_cursor(inside, true);
-                let mut text = Text::literal(notice);
-                if inside {
-                    text = text.underlined();
-                }
-                batch.text_styled(atlas, &text, rect[0], rect[1], POC404_NEON_WHITE, true);
             }
             Mode::Select { worlds, selected } => {
                 crate::ui::menu_background(batch, atlas, 0.0, 0.0, w, h, false);
@@ -2537,24 +2508,37 @@ impl Title {
                 cursor.0 >= b.x && cursor.0 < b.x + b.w && cursor.1 >= b.y && cursor.1 < b.y + 20.0;
             crate::widgets::widget_cursor(inside, b.enabled);
             let hover = b.enabled && inside;
-            let sprite = if !b.enabled {
-                "gui/sprites/widget/button_disabled"
-            } else if hover {
-                "gui/sprites/widget/button_highlighted"
+            if crate::ui::poc404_theme() {
+                let fill = if b.enabled {
+                    if hover { rgba(24, 24, 30, 225) } else { rgba(0, 0, 0, 190) }
+                } else { rgba(0, 0, 0, 100) };
+                batch.fill(atlas, b.x, b.y, b.w, 20.0, fill);
+                let edge = if hover { rgba(255, 255, 255, 255) } else { rgba(255, 255, 255, 145) };
+                batch.fill(atlas, b.x, b.y, b.w, 1.0, edge);
+                batch.fill(atlas, b.x, b.y + 19.0, b.w, 1.0, edge);
+                batch.fill(atlas, b.x, b.y, 1.0, 20.0, edge);
+                batch.fill(atlas, b.x + b.w - 1.0, b.y, 1.0, 20.0, edge);
             } else {
-                "gui/sprites/widget/button"
-            };
-            // Nine-slice approximation: left and right halves of the 200-wide sprite.
-            if let Some(r) = atlas.sprites.get(sprite).copied() {
-                let half = b.w / 2.0;
-                let mut left = r;
-                left.u1 = r.u0 + (r.u1 - r.u0) * (half / r.w as f32);
-                batch.rect_uv(b.x, b.y, half, 20.0, left, u32::MAX);
-                let mut right = r;
-                right.u0 = r.u1 - (r.u1 - r.u0) * (half / r.w as f32);
-                batch.rect_uv(b.x + half, b.y, half, 20.0, right, u32::MAX);
+                let sprite = if !b.enabled {
+                    "gui/sprites/widget/button_disabled"
+                } else if hover {
+                    "gui/sprites/widget/button_highlighted"
+                } else {
+                    "gui/sprites/widget/button"
+                };
+                if let Some(r) = atlas.sprites.get(sprite).copied() {
+                    let half = b.w / 2.0;
+                    let mut left = r;
+                    left.u1 = r.u0 + (r.u1 - r.u0) * (half / r.w as f32);
+                    batch.rect_uv(b.x, b.y, half, 20.0, left, u32::MAX);
+                    let mut right = r;
+                    right.u0 = r.u1 - (r.u1 - r.u0) * (half / r.w as f32);
+                    batch.rect_uv(b.x + half, b.y, half, 20.0, right, u32::MAX);
+                }
             }
-            let color = if b.enabled {
+            let color = if crate::ui::poc404_theme() {
+                if b.enabled { rgba(255, 255, 255, 255) } else { rgba(150, 150, 150, 255) }
+            } else if b.enabled {
                 u32::MAX
             } else {
                 rgba(160, 160, 160, 255)
@@ -2719,12 +2703,6 @@ impl Title {
                 return (Action::None, true);
             }
         }
-        if matches!(self.mode, Mode::Main) {
-            let [bx, by, bw, bh] = self.credits_button.get();
-            if (bx..bx + bw).contains(&x) && (by..by + bh).contains(&y) {
-                return (Action::Credits, true);
-            }
-        }
         let hit = self
             .buttons(w, h)
             .into_iter()
@@ -2798,7 +2776,14 @@ impl Title {
             }
             (Mode::Main, Some(3)) => Action::Options,
             (Mode::Main, Some(8)) => {
-                toggle_ui_theme();
+                crate::ui::set_poc404_theme(false);
+                let _ = std::fs::write("poc404_ui_theme.txt", "vanilla\n");
+                Action::None
+            }
+            (Mode::Main, Some(9)) => {
+                crate::ui::set_poc404_theme(true);
+                poc404_bg::reset_upload();
+                let _ = std::fs::write("poc404_ui_theme.txt", "poc404\n");
                 Action::None
             }
             (Mode::Main, Some(7)) => Action::Accessibility,
@@ -3541,21 +3526,12 @@ mod classic_tests {
     }
 
     #[test]
-    fn the_bottom_text_button_opens_the_credits() {
-        // TitleScreen.init's PlainTextButton: a press inside its drawn rect.
-        let mut title = Title::new(
+    fn main_menu_has_no_affiliation_button() {
+        let title = Title::new(
             PathBuf::new(),
             Path::new("/nonexistent/horizon-test-resources"),
         );
-        title.credits_button.set([300.0, 230.0, 120.0, 10.0]);
-        assert_eq!(
-            title.click(310.0, 235.0, (427.0, 240.0)),
-            (Action::Credits, true)
-        );
-        assert_eq!(
-            title.click(310.0, 225.0, (427.0, 240.0)),
-            (Action::None, false)
-        );
+        assert!(!title.buttons(427.0, 240.0).iter().any(|b| b.id == 120));
     }
 
     #[test]
