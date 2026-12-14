@@ -1240,6 +1240,11 @@ impl Game<'_> {
     /// (`GameRenderer.nightVisionScale`), or conduit power's water vision.
     pub(super) fn night_vision_intensity(&self, partial: f32) -> f32 {
         use horizon_client::fog::FogType;
+        // The built-in Night vision extra: the potion's brightening without the potion, and
+        // Darkness still takes it away.
+        if self.settings.extras.night_vision && self.potions.effects.get("darkness").is_none() {
+            return 1.0;
+        }
         if let Some(e) = self.potions.effects.get("night_vision") {
             // MobEffectInstance.endsWithin(200); -1 is infinite.
             return if e.duration < 0 || e.duration > 200 {

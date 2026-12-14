@@ -45,6 +45,20 @@ in Controls, and adding one would put a non-vanilla mapping into `options.txt`.
 - Turning it off restores the normal lightmap using the current brightness,
   time of day and effects. The brightness slider keeps its normal range.
 
+### Night vision (`nightVision`, default on)
+- Brightens the world exactly as a Night Vision potion does — the same
+  `GameRenderer.nightVisionScale` brightening and fog colour — in single player, in
+  an integrated server and on every multiplayer server, without the potion and
+  without a pack.
+- It is a screen effect only: nothing is sent to the server, the world's light
+  engine and saves are untouched, and it gives no reach, speed or information a
+  potion wouldn't. The Darkness effect still takes it away, as it does for the
+  potion.
+- Turning it off restores vanilla's behaviour completely; a potion drunk in game
+  still works as it always did.
+- Kept in `horizon-extras.txt` as `nightVision:true|false`, so it survives leaving
+  a world, changing servers and restarting the game.
+
 ### Dynamic lights (`dynamicLights`, default off)
 - A light source held by a player or mob (main or off hand), dropped as an item, or an entity on
   fire lights the blocks, entities and hand around it, as dynamic-light mods do. Not

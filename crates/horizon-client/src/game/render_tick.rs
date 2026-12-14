@@ -146,6 +146,11 @@ impl Game<'_> {
     /// `GameRenderer.nightVisionScale`, but not while Darkness is on.
     fn fog_night_vision(&self) -> f32 {
         let partial = self.clock.fraction() as f32;
+        // The built-in Night vision extra brightens as the potion does, in every world and on
+        // every server; Darkness still takes it away, as it does for the potion.
+        if self.settings.extras.night_vision && self.potions.effects.get("darkness").is_none() {
+            return 1.0;
+        }
         match self.potions.effects.get("night_vision") {
             Some(e) if self.potions.effects.get("darkness").is_none() => {
                 // MobEffectInstance.endsWithin(200); -1 is infinite.

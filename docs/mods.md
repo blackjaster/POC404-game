@@ -10,6 +10,25 @@ Two kinds of mod run in Horizon:
 Fabric and NeoForge jars do **not** run as they are: their code calls and patches Minecraft's Java classes, and
 Horizon has none. What carries over is the data and assets inside a jar ([modpacks.md](modpacks.md)).
 
+### Fabric jars in the mods folder
+
+A `.jar` dropped into `horizon-mods/` is read, not run. The game opens it as a zip, reads
+`fabric.mod.json` (id, name, version, the Minecraft range it declares) and lists it on Options > **Mods** with a row
+that says what it is and where it does run:
+
+| The file | The row says |
+|---|---|
+| A Fabric mod | Its name and version, and that Java code doesn't run inside POC404: add it to a Fabric instance in the launcher. |
+| A Forge/NeoForge mod (`META-INF/mods.toml`, `META-INF/neoforge.mods.toml`) | That POC404 takes Fabric mods, and to get the mod's Fabric build. |
+| A Quilt-only mod (`quilt.mod.json`, no `fabric.mod.json`) | That POC404's own worlds load neither. |
+| Anything else | That it isn't a Fabric mod. |
+| A file that won't open | That it isn't a readable jar. |
+
+A jar is never treated as a content mod and never executes: only its metadata is read. Playing a Fabric mod
+needs Minecraft's own Fabric Loader and a Java runtime, which is what a Java instance in the launcher is for
+(`browser/local_mod.rs` reads the same metadata there, and Add Mods installs the mod and its dependencies for that
+instance).
+
 Mods are **off by default**. A fresh install has no `horizon-mods` folder and plays exactly like vanilla 26.3.
 
 ## Playing with mods

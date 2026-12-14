@@ -152,8 +152,108 @@ fn not_built(dir: &std::path::Path, built: &str, rows: &[Installed]) -> Vec<Inst
 
 /// A WebAssembly code mod's row on the Mods page.
 const STOPPED: &str = "Doesn't run any more: needs a native port";
+/// A Fabric mod's row: its file is read and named, and the row says where it does run.
+/// POC404 plays its own worlds and servers in Rust: Java code can't run inside it, and saying
+/// otherwise would be a promise the game can't keep.
+const JAVA_MOD: &str = "Fabric mod, checked and listed. Java code doesn't run inside POC404: \
+                        add it to a Fabric instance in the launcher to play it with Minecraft's \
+                        own Fabric Loader.";
 /// The player was told once about the WebAssembly mods that stopped (`horizon-mods/<this>`).
 const NOTICE_SEEN: &str = ".native-notice";
+
+/// The `.jar` files in the mods folder, as Mods page rows: what each one is (a Fabric mod, a
+/// Forge or NeoForge mod, a Quilt-only mod, or not a mod), read from the file without running
+/// it. A jar is never treated as a POC404 content mod.
+fn java_rows(dir: &std::path::Path) -> Vec<Installed> {
+    let Ok(read) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut paths: Vec<PathBuf> = read
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("jar")))
+        .collect();
+    paths.sort();
+    paths
+        .into_iter()
+        .filter_map(|path| {
+            let file = path.file_name()?.to_string_lossy().into_owned();
+            let bytes = std::fs::read(&path).ok()?;
+            let Ok(mut zip) = zip::ZipArchive::new(std::io::Cursor::new(&bytes)) else {
+                return Some(Installed {
+                    id: String::new(),
+                    title: file,
+                    description: String::new(),
+                    problem: Some("Isn't a readable jar.".into()),
+                    dev: false,
+                    native: None,
+                });
+            };
+            let names: Vec<String> = (0..zip.len())
+                .filter_map(|i| zip.by_index(i).ok().map(|f| f.name().to_owned()))
+                .collect();
+            let has = |wanted: &str| names.iter().any(|n| n == wanted);
+            if has("META-INF/neoforge.mods.toml") || has("META-INF/mods.toml") {
+                return Some(Installed {
+                    id: String::new(),
+                    title: file,
+                    description: String::new(),
+                    problem: Some(
+                        "Forge/NeoForge mod: POC404 takes Fabric mods. Get the mod's Fabric \
+                         build."
+                            .into(),
+                    ),
+                    dev: false,
+                    native: None,
+                });
+            }
+            if let Some(i) = names.iter().position(|n| n == "fabric.mod.json") {
+                let mut text = String::new();
+                use std::io::Read as _;
+                let read = zip
+                    .by_index(i)
+                    .ok()
+                    .and_then(|mut f| f.read_to_string(&mut text).ok())
+                    .is_some();
+                let json: serde_json::Value = if read {
+                    serde_json::from_str(&text).unwrap_or_default()
+                } else {
+                    serde_json::Value::Null
+                };
+                let id = json["id"].as_str().unwrap_or_default().to_owned();
+                let name = {
+                    let n = json["name"].as_str().unwrap_or_default();
+                    if n.is_empty() { id.clone() } else { n.to_owned() }
+                };
+                let version = json["version"].as_str().unwrap_or_default();
+                return Some(Installed {
+                    id,
+                    title: format!("{} {}", if name.is_empty() { file } else { name }, version)
+                        .trim()
+                        .to_owned(),
+                    description: String::new(),
+                    problem: Some(JAVA_MOD.into()),
+                    dev: false,
+                    native: None,
+                });
+            }
+            Some(Installed {
+                id: String::new(),
+                title: file,
+                description: String::new(),
+                problem: Some(if has("quilt.mod.json") {
+                    "Quilt-only mod: it has no fabric.mod.json, and POC404's own worlds load \
+                     neither."
+                        .into()
+                } else {
+                    "Not a Fabric mod: it has no fabric.mod.json.".into()
+                }),
+                dev: false,
+                native: None,
+            })
+        })
+        .collect()
+}
 
 impl Game<'_> {
     /// Lists the installed mods on the Mods page. Content mods load with the resources
@@ -203,6 +303,8 @@ impl Game<'_> {
         let native_dir = Self::options_path().with_file_name(mod_list::NATIVE_DIR);
         let unbuilt = not_built(&native_dir, &built, &self.settings.mods.installed);
         self.settings.mods.installed.extend(unbuilt);
+        // Fabric (and other loaders') jars: read and listed, never loaded as POC404 content.
+        self.settings.mods.installed.extend(java_rows(&dir));
         let installed = &self.settings.mods.installed;
         self.mods.stopped = installed
             .iter()
@@ -284,6 +386,55 @@ mod tests {
         assert_eq!(rows[0].id, "veinminer");
         // No folder: no rows.
         assert!(not_built(&dir.join("missing"), "", &[]).is_empty());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    fn jar(dir: &std::path::Path, name: &str, entries: &[(&str, &str)]) {
+        let file = std::fs::File::create(dir.join(name)).unwrap();
+        let mut zip = zip::ZipWriter::new(file);
+        let options = zip::write::SimpleFileOptions::default();
+        for (entry, text) in entries {
+            zip.start_file(*entry, options).unwrap();
+            zip.write_all(text.as_bytes()).unwrap();
+        }
+        zip.finish().unwrap();
+    }
+
+    #[test]
+    fn fabric_jars_are_read_and_say_where_they_run() {
+        let dir = std::env::temp_dir().join(format!("horizon-java-rows-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        jar(
+            &dir,
+            "sodium.jar",
+            &[(
+                "fabric.mod.json",
+                r#"{"id":"sodium","name":"Sodium","version":"0.6.0"}"#,
+            )],
+        );
+        jar(&dir, "forge.jar", &[("META-INF/mods.toml", "")]);
+        jar(&dir, "quilt.jar", &[("quilt.mod.json", "{}")]);
+        jar(&dir, "other.jar", &[("readme.txt", "")]);
+        std::fs::write(dir.join("corrupt.jar"), "not a zip").unwrap();
+        std::fs::write(dir.join("notes.txt"), "not a mod").unwrap();
+        let rows = java_rows(&dir);
+        assert_eq!(rows.len(), 5, "{rows:?}");
+        let by_title: Vec<&str> = rows.iter().map(|r| r.title.as_str()).collect();
+        assert!(by_title.contains(&"Sodium 0.6.0"), "{by_title:?}");
+        let sodium = rows.iter().find(|r| r.id == "sodium").unwrap();
+        assert_eq!(sodium.problem.as_deref(), Some(JAVA_MOD));
+        assert!(JAVA_MOD.contains("doesn't run inside POC404"));
+        let problems: Vec<&str> = rows
+            .iter()
+            .filter_map(|r| r.problem.as_deref())
+            .collect();
+        assert!(problems.iter().any(|p| p.contains("Forge/NeoForge")));
+        assert!(problems.iter().any(|p| p.contains("Quilt-only")));
+        assert!(problems.iter().any(|p| p.contains("Not a Fabric mod")));
+        assert!(problems.iter().any(|p| p.contains("readable jar")));
+        // A jar is never a POC404 content mod: the content finder leaves them out.
+        assert!(horizon_mods::find(&dir).is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
